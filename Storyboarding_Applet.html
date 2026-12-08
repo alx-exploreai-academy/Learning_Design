@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Storyboard Simulator · two‑column layout</title>
+<style>
+  /* reset & base */
+  *, *::before, *::after { box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    margin: 0;
+    padding: 24px;
+    background: #F8FAFC;
+    color: #111827;
+  }
+
+  /* ----- Two‑column layout: left (bank + storyboard) / right (fixed checklist) ----- */
+  .sim-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr);
+    gap: 20px;
+    align-items: start;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  /* left column stacks bank + storyboard */
+  .left-column {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+  }
+
+  /* right column is sticky */
+  .right-column {
+    position: sticky;
+    top: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    padding-right: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
+  }
+  .right-column::-webkit-scrollbar { width: 8px; }
+  .right-column::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 4px;
+  }
+
+  .panel {
+    background: #fff;
+    border: 1px solid #DBE3EA;
+    border-radius: 16px;
+    padding: 18px;
+    width: 100%;
+  }
+
+  /* ----- Shot bank: now sticky ----- */
+  .shot-bank-panel {
+    background: #fff;
+    border: 1px solid #DBE3EA;
+    border-radius: 16px;
+    padding: 18px;
+    position: sticky;
+    top: 24px;
+    z-index: 5;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
+  }
+  .shot-bank-panel::-webkit-scrollbar { width: 8px; }
+  .shot-bank-panel::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 4px;
+  }
+
+  /* ----- 4x2 grid for shot bank ----- */
+  .bank-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: auto auto;
+    gap: 8px;
+    margin-bottom: 0;
+  }
+
+  .bank-grid .shot-card,
+  .bank-grid .bank-tip {
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.35;
+    cursor: grab;
+    user-select: none;
+    transition: box-shadow 0.1s;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
+  }
+
+  .bank-grid .shot-card:active { cursor: grabbing; }
+  .bank-grid .shot-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+
+  .bank-grid .shot-card strong { display: block; font-weight: 700; }
+
+  .bank-grid .bank-tip {
+    background: #F8FAFC;
+    border: 1px solid #E5E7EB;
+    cursor: default;
+  }
+  .bank-grid .bank-tip strong {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #667085;
+  }
+  .bank-grid .bank-tip p {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.35;
+    color: #475467;
+  }
+
+  /* ----- Sleeker storyboard zones ----- */
+  .story-zone {
+    min-height: 56px;
+    border: 1.5px dashed #CBD5E1;
+    border-radius: 12px;
+    padding: 10px 14px;
+    background: #FCFCFD;
+    margin-bottom: 10px;
+    transition: border-color 0.15s, background 0.15s;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .story-zone.drag-over {
+    border-color: #5B8DEF;
+    background: #F5FAFF;
+  }
+  .story-zone strong {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .story-zone .zone-hint {
+    font-size: 12.5px;
+    color: #667085;
+    line-height: 1.3;
+  }
+  .story-zone:has(.placed-shot) {
+    min-height: auto;
+    padding-bottom: 14px;
+  }
+
+  /* ----- Checklist items ----- */
+  .checklist-item {
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border-radius: 10px;
+    background: #fff;
+    border: 1px solid #E5E7EB;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+  }
+  .checklist-item:last-child { margin-bottom: 0; }
+  .checklist-item.done {
+    background: #ECFDF3;
+    border-color: #ABEFC6;
+    color: #05603A;
+    font-weight: 600;
+  }
+
+  /* ----- Placed shot inside zones ----- */
+  .placed-shot {
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-top: 8px;
+  }
+  .placed-shot label {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+  .placed-shot input,
+  .placed-shot textarea {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid #CBD5E1;
+    border-radius: 7px;
+    font-family: inherit;
+    font-size: 13.5px;
+  }
+  .placed-shot textarea { resize: vertical; }
+  .remove-shot-btn {
+    border: none;
+    background: #fff;
+    border-radius: 7px;
+    padding: 7px 10px;
+    cursor: pointer;
+    font-size: 12.5px;
+    transition: background 0.1s;
+  }
+  .remove-shot-btn:hover { background: #FEE2E2; color: #991B1B; }
+
+  /* success banner */
+  #sbox-success {
+    display: none;
+    margin-top: 0;
+    padding: 16px;
+    border-radius: 14px;
+    background: #ECFDF3;
+    border: 1px solid #ABEFC6;
+    color: #05603A;
+  }
+  #sbox-success strong { display: block; margin-bottom: 6px; }
+
+  details summary { cursor: pointer; font-weight: 600; }
+  .hint-box {
+    margin-top: 10px;
+    background: #FFFDF5;
+    border: 1px solid #FDE68A;
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .hint-box ul { margin-bottom: 0; padding-left: 20px; }
+
+  /* responsive fallback: stack everything only on very narrow screens */
+  @media (max-width: 600px) {
+    .sim-grid {
+      grid-template-columns: 1fr;
+    }
+    .right-column {
+      position: static;
+      max-height: none;
+      overflow: visible;
+      padding-right: 0;
+    }
+    .shot-bank-panel {
+      position: static;
+      max-height: none;
+      overflow: visible;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="storyboard-sim">
+  <div class="sim-grid">
+
+    <!-- ── LEFT COLUMN: SHOT BANK + STORY‑BOARD ── -->
+    <div class="left-column">
+
+      <!-- SHOT BANK (now sticky) -->
+      <div class="shot-bank-panel">
+        <h4 style="margin-top:0; margin-bottom:12px;">Shot Bank</h4>
+        <p style="margin-bottom:12px; font-size:14px;">Drag each storyboard card into the most effective place in the sequence.</p>
+
+        <div class="bank-grid">
+          <!-- row 1 -->
+          <div id="shot-hook" draggable="true" class="shot-card" data-shot="hook" style="background:#EEF7FF; border:1px solid #B9DCFF;">
+            <strong>Close-up of the finished drink</strong>
+          </div>
+          <div id="shot-problem" draggable="true" class="shot-card" data-shot="problem" style="background:#FFF4E8; border:1px solid #FFD6A6;">
+            <strong>Creator looks tired and overwhelmed</strong>
+          </div>
+          <div id="shot-setup" draggable="true" class="shot-card" data-shot="setup" style="background:#EEFDF3; border:1px solid #B7E8CC;">
+            <strong>Ingredients laid out on the table</strong>
+          </div>
+          <div id="shot-action" draggable="true" class="shot-card" data-shot="action" style="background:#F5F0FF; border:1px solid #D7C2FF;">
+            <strong>Quick cuts of pouring, mixing, and stirring</strong>
+          </div>
+
+          <!-- row 2 -->
+          <div id="shot-result" draggable="true" class="shot-card" data-shot="result" style="background:#FFEAEA; border:1px solid #F6B7B7;">
+            <strong>Creator takes a sip and reacts positively</strong>
+          </div>
+          <div id="shot-cta" draggable="true" class="shot-card" data-shot="cta" style="background:#F4F4F5; border:1px solid #D4D4D8;">
+            <strong>Text on screen: "Try this easy 3-minute recipe"</strong>
+          </div>
+          <div id="shot-broll" draggable="true" class="shot-card" data-shot="broll" style="background:#FFF7D6; border:1px solid #F8DE7E;">
+            <strong>Extra overhead shot of ice dropping into the glass</strong>
+          </div>
+          <div class="bank-tip">
+            <strong>Tip</strong>
+            <p>Strong storyboards plan sequence, pacing, visual variety, and purpose of each moment.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- STORY‑BOARD (below shot bank) -->
+      <div class="panel">
+        <h4 style="margin-top:0;">Story-board</h4>
+        <p style="margin-bottom:16px;">Build a strong short-form content sequence. Add notes where prompted to show you understand the purpose of the shot.</p>
+
+        <div class="story-zone" data-zone="frame1">
+          <strong>Frame 1 — Hook</strong>
+          <span class="zone-hint">Start with the most attention-grabbing visual.</span>
+        </div>
+        <div class="story-zone" data-zone="frame2">
+          <strong>Frame 2 — Problem / Context</strong>
+          <span class="zone-hint">Clarify the situation so the viewer understands what is happening.</span>
+        </div>
+        <div class="story-zone" data-zone="frame3">
+          <strong>Frame 3 — Setup</strong>
+          <span class="zone-hint">Prepare the viewer for the main action or process.</span>
+        </div>
+        <div class="story-zone" data-zone="frame4">
+          <strong>Frame 4 — Main Action</strong>
+          <span class="zone-hint">Show the most important doing moment in the story.</span>
+        </div>
+        <div class="story-zone" data-zone="frame5">
+          <strong>Frame 5 — Result</strong>
+          <span class="zone-hint">Reveal what changed, improved, or was achieved.</span>
+        </div>
+        <div class="story-zone" data-zone="frame6" style="margin-bottom:0;">
+          <strong>Frame 6 — CTA / Final Message</strong>
+          <span class="zone-hint">Close with a prompt, takeaway, or next step.</span>
+        </div>
+      </div>
+
+    </div><!-- /.left-column -->
+
+    <!-- ── RIGHT COLUMN: FIXED CHECKLIST + HINT + SUCCESS ── -->
+    <div class="right-column">
+
+      <div class="panel" style="background:#F8FAFC;">
+        <h4 style="margin-top:0;">Checklist</h4>
+        <p style="margin-bottom:14px;">Each item will tick off automatically when completed correctly.</p>
+
+        <div id="sbox1" class="checklist-item">☐ Place the finished drink shot in the Hook frame</div>
+        <div id="sbox2" class="checklist-item">☐ Add a note to the Hook frame that mentions attention, curiosity, or stopping the scroll</div>
+        <div id="sbox3" class="checklist-item">☐ Place the tired creator shot in the Problem / Context frame</div>
+        <div id="sbox4" class="checklist-item">☐ Place the ingredients shot in the Setup frame</div>
+        <div id="sbox5" class="checklist-item">☐ Place the mixing montage in the Main Action frame</div>
+        <div id="sbox6" class="checklist-item">☐ Add a note to the Main Action frame that mentions pacing, cuts, or movement</div>
+        <div id="sbox7" class="checklist-item">☐ Place the positive reaction shot in the Result frame</div>
+        <div id="sbox8" class="checklist-item">☐ Place the text prompt in the CTA / Final Message frame</div>
+        <div id="sbox9" class="checklist-item">☐ Add a note to the CTA frame that mentions what the audience should do next</div>
+        <div id="sbox10" class="checklist-item">☐ Leave the extra B-roll shot out of the main six-frame sequence</div>
+      </div>
+
+      <details>
+        <summary>Need a hint? Click here.</summary>
+        <div class="hint-box">
+          <ul>
+            <li>A good hook creates instant visual interest.</li>
+            <li>Problem and setup are not the same thing. One gives context, the other prepares the action.</li>
+            <li>Main action should feel active, not static.</li>
+            <li>The CTA should clearly guide the audience toward a next step.</li>
+            <li>Not every shot belongs in the main storyboard. Some shots are supporting B-roll.</li>
+          </ul>
+        </div>
+      </details>
+
+      <div id="sbox-success">
+        <strong>Well done!</strong>
+        <p style="margin:8px 0 0 0;">
+          You built a clear storyboard sequence with a strong hook, logical progression, and a purposeful ending. That is what effective planning looks like before production begins.
+        </p>
+      </div>
+
+    </div><!-- /.right-column -->
+
+  </div><!-- /.sim-grid -->
+</div><!-- /#storyboard-sim -->
+
+<script>
+(function () {
+  'use strict';
+
+  var shotMeta = {
+    hook:    { title: 'Close-up of the finished drink', color: '#EEF7FF', border: '#B9DCFF', helper: 'Why is this a strong hook?' },
+    problem: { title: 'Creator looks tired and overwhelmed', color: '#FFF4E8', border: '#FFD6A6', helper: 'What context does this give the viewer?' },
+    setup:   { title: 'Ingredients laid out on the table', color: '#EEFDF3', border: '#B7E8CC', helper: 'How does this prepare the next shot?' },
+    action:  { title: 'Quick cuts of pouring, mixing, and stirring', color: '#F5F0FF', border: '#D7C2FF', helper: 'How should this feel in the edit?' },
+    result:  { title: 'Creator takes a sip and reacts positively', color: '#FFEAEA', border: '#F6B7B7', helper: 'What outcome does this reveal?' },
+    cta:     { title: 'Text on screen: "Try this easy 3-minute recipe"', color: '#F4F4F5', border: '#D4D4D8', helper: 'What should the audience do next?' },
+    broll:   { title: 'Extra overhead shot of ice dropping into the glass', color: '#FFF7D6', border: '#F8DE7E', helper: 'Optional note: supporting B-roll only.' }
+  };
+
+  var correctZone = {
+    hook: 'frame1', problem: 'frame2', setup: 'frame3',
+    action: 'frame4', result: 'frame5', cta: 'frame6'
+  };
+
+  var draggedShot = null;
+
+  /* ---------- create a placed shot element ---------- */
+  function createPlacedShot(shotKey) {
+    var meta = shotMeta[shotKey];
+    var wrapper = document.createElement('div');
+    wrapper.className = 'placed-shot';
+    wrapper.setAttribute('data-shot', shotKey);
+    wrapper.style.background = meta.color;
+    wrapper.style.border = '1px solid ' + meta.border;
+
+    var topRow = document.createElement('div');
+    topRow.style.cssText = 'display:flex; justify-content:space-between; gap:12px; align-items:start;';
+
+    var titleCol = document.createElement('div');
+    titleCol.style.cssText = 'flex:1; min-width:0;';
+
+    var titleLabel = document.createElement('label');
+    titleLabel.textContent = 'Shot description';
+
+    var titleInput = document.createElement('input');
+    titleInput.type = 'text';
+    titleInput.className = 'shot-title';
+    titleInput.value = meta.title;
+
+    titleCol.appendChild(titleLabel);
+    titleCol.appendChild(titleInput);
+
+    var removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'remove-shot-btn';
+    removeBtn.textContent = 'Remove';
+
+    topRow.appendChild(titleCol);
+    topRow.appendChild(removeBtn);
+
+    var noteWrap = document.createElement('div');
+    noteWrap.style.marginTop = '10px';
+
+    var noteLabel = document.createElement('label');
+    noteLabel.textContent = 'Purpose note';
+
+    var noteArea = document.createElement('textarea');
+    noteArea.className = 'shot-note';
+    noteArea.rows = 2;
+    noteArea.placeholder = meta.helper;
+
+    noteWrap.appendChild(noteLabel);
+    noteWrap.appendChild(noteArea);
+
+    wrapper.appendChild(topRow);
+    wrapper.appendChild(noteWrap);
+
+    removeBtn.addEventListener('click', function () {
+      var original = document.getElementById('shot-' + shotKey);
+      if (original) original.style.display = 'flex';
+      wrapper.remove();
+      checkStoryboardSim();
+    });
+
+    titleInput.addEventListener('input', checkStoryboardSim);
+    noteArea.addEventListener('input', checkStoryboardSim);
+
+    return wrapper;
+  }
+
+  /* ---------- drag & drop ---------- */
+  document.querySelectorAll('.shot-card').forEach(function (card) {
+    card.addEventListener('dragstart', function (e) {
+      draggedShot = card.getAttribute('data-shot');
+      card.style.opacity = '0.5';
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', draggedShot);
+      }
+    });
+    card.addEventListener('dragend', function () {
+      card.style.opacity = '1';
+    });
+  });
+
+  document.querySelectorAll('.story-zone').forEach(function (zone) {
+    zone.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      zone.classList.add('drag-over');
+    });
+    zone.addEventListener('dragleave', function () {
+      zone.classList.remove('drag-over');
+    });
+    zone.addEventListener('drop', function (e) {
+      e.preventDefault();
+      zone.classList.remove('drag-over');
+
+      var shotKey = draggedShot || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
+      if (!shotKey) return;
+
+      /* prevent duplicate */
+      if (document.querySelector('.placed-shot[data-shot="' + shotKey + '"]')) return;
+
+      var node = createPlacedShot(shotKey);
+      zone.appendChild(node);
+
+      var original = document.getElementById('shot-' + shotKey);
+      if (original) original.style.display = 'none';
+
+      draggedShot = null;
+      checkStoryboardSim();
+    });
+  });
+
+  /* ---------- validation helpers ---------- */
+  function getShotZone(shotKey) {
+    var el = document.querySelector('.placed-shot[data-shot="' + shotKey + '"]');
+    if (!el) return null;
+    var zone = el.closest('.story-zone');
+    return zone ? zone.getAttribute('data-zone') : null;
+  }
+
+  function getShotNote(shotKey) {
+    var el = document.querySelector('.placed-shot[data-shot="' + shotKey + '"] .shot-note');
+    return el ? el.value.trim().toLowerCase() : '';
+  }
+
+  function containsAny(text, words) {
+    return words.some(function (w) { return text.indexOf(w) !== -1; });
+  }
+
+  function markTask(id, done) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    if (done) {
+      el.textContent = el.textContent.replace('☐', '☑');
+      el.classList.add('done');
+    } else {
+      el.textContent = el.textContent.replace('☑', '☐');
+      el.classList.remove('done');
+    }
+  }
+
+  /* ---------- main check ---------- */
+  function checkStoryboardSim() {
+    var hookPlaced = getShotZone('hook') === correctZone.hook;
+    var hookNote = hookPlaced && containsAny(getShotNote('hook'), ['attention', 'curiosity', 'scroll', 'hook', 'stop']);
+
+    var problemPlaced = getShotZone('problem') === correctZone.problem;
+    var setupPlaced = getShotZone('setup') === correctZone.setup;
+    var actionPlaced = getShotZone('action') === correctZone.action;
+    var actionNote = actionPlaced && containsAny(getShotNote('action'), ['pace', 'pacing', 'cut', 'cuts', 'movement', 'fast']);
+    var resultPlaced = getShotZone('result') === correctZone.result;
+    var ctaPlaced = getShotZone('cta') === correctZone.cta;
+    var ctaNote = ctaPlaced && containsAny(getShotNote('cta'), ['try', 'save', 'follow', 'watch', 'comment', 'next', 'do']);
+
+    var brollUnused = getShotZone('broll') === null;
+
+    markTask('sbox1', hookPlaced);
+    markTask('sbox2', hookNote);
+    markTask('sbox3', problemPlaced);
+    markTask('sbox4', setupPlaced);
+    markTask('sbox5', actionPlaced);
+    markTask('sbox6', actionNote);
+    markTask('sbox7', resultPlaced);
+    markTask('sbox8', ctaPlaced);
+    markTask('sbox9', ctaNote);
+    markTask('sbox10', brollUnused);
+
+    var allDone =
+      hookPlaced && hookNote &&
+      problemPlaced && setupPlaced &&
+      actionPlaced && actionNote &&
+      resultPlaced && ctaPlaced && ctaNote &&
+      brollUnused;
+
+    document.getElementById('sbox-success').style.display = allDone ? 'block' : 'none';
+  }
+
+  /* ---------- initial run ---------- */
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', checkStoryboardSim);
+  } else {
+    checkStoryboardSim();
+  }
+})();
+</script>
+
+</body>
+</html>
